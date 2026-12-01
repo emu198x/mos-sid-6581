@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-01
+
+### Changed
+
+- Released from its own repository, [emu198x/mos-sid-6581](https://github.com/emu198x/mos-sid-6581), with its history. No change to the code.
+
 ## [0.9.0] - 2026-10-06
 
 ### Changed
