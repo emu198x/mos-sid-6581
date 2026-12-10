@@ -1,7 +1,7 @@
 //! Lookup-table construction for the SID op-amp filter model (issues #19/#20).
 //!
 //! Ported from reSID's `filter8580new.cc` (Dag Lem) as vendored in VICE 3.10
-//! (`emulators/c64/vice-3.10/src/resid/`) — the unified op-amp filter model
+//! (`src/resid/`) — the unified op-amp filter model
 //! that covers **both** the 6581 and the 8580. (VICE builds it behind
 //! `--enable-new8580filter`; the default `filter.cc` still carries a linear
 //! 8580 approximation marked `FIXME`.)

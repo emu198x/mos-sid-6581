@@ -1,7 +1,7 @@
 //! SID op-amp filter model (issues #19/#20).
 //!
 //! Ported from reSID's `filter8580new.h` (Dag Lem) as vendored in VICE 3.10
-//! (`emulators/c64/vice-3.10/src/resid/`) — the unified op-amp model for both
+//! (`src/resid/`) — the unified op-amp model for both
 //! the 6581 and the 8580. Replaces the previous piecewise-linear
 //! state-variable approximation.
 //!

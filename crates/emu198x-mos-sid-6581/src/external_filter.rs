@@ -1,5 +1,5 @@
 //! C64 audio output stage (reSID `extfilt.{h,cc}`, Dag Lem; vendored in
-//! VICE 3.10 at `emulators/c64/vice-3.10/src/resid/`).
+//! VICE 3.10 at `src/resid/`).
 //!
 //! The C64 board couples the SID's output through two STC networks: a
 //! low-pass with 3 dB at 16 kHz (10 kΩ / 1000 pF) followed by a high-pass
