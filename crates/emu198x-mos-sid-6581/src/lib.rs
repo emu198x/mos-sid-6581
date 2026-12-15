@@ -1258,4 +1258,131 @@ mod tests {
             );
         }
     }
+
+    /// Clock `sid` for `cycles` and return ENV3 after each cycle.
+    fn env3_trace(sid: &mut Sid6581, cycles: usize) -> Vec<u8> {
+        (0..cycles)
+            .map(|_| {
+                sid.tick();
+                sid.read(0x1C)
+            })
+            .collect()
+    }
+
+    /// Voice 3 sawtooth, attack 0, decay 0, sustain 15, release 8, gated
+    /// until ENV3 reads 0xFF.
+    fn voice3_held_at_ff() -> Sid6581 {
+        let mut sid = Sid6581::new(985_248, 48_000);
+        sid.write(0x13, 0x00);
+        sid.write(0x14, 0xF8);
+        sid.write(0x12, 0x21);
+        for _ in 0..20_000 {
+            sid.tick();
+        }
+        assert_eq!(sid.read(0x1C), 0xFF);
+        sid
+    }
+
+    // The envelope counter wraps: an attack that starts at 0xFF steps it to
+    // 0x00, where it freezes. Codebase64 wiki, "A new kind of hard-restart"
+    // (shrydar, with contributions from lft, 2015): "an attack triggered
+    // when env=$ff causes env to wrap back to $00", which that routine uses
+    // to bring the envelope back down. reSID 1.0's envelope.h (Dag Lem)
+    // records the wrap and the freeze as verified by sampling ENV3; the
+    // article does not mention the freeze. Martin Walker's Citadel diary
+    // (Zzap!64 issue 41, September 1988) reports the symptom: a sound
+    // effect triggered twice in quick succession with sustain 15 sometimes
+    // went silent, and sustain 14 or lower cured it.
+    #[test]
+    fn attack_from_ff_wraps_envelope_to_zero_and_freezes_it() {
+        let mut sid = voice3_held_at_ff();
+
+        // Clear the gate and set it again before release (rate 8, 392
+        // cycles a step) can take the level off 0xFF.
+        sid.write(0x12, 0x20);
+        let gap = env3_trace(&mut sid, 20);
+        assert!(gap.iter().all(|&env| env == 0xFF));
+        sid.write(0x12, 0x21);
+
+        // The next attack step lands within one 15-bit rate-counter wrap.
+        let trace = env3_trace(&mut sid, 40_000);
+        let first_zero = trace
+            .iter()
+            .position(|&env| env == 0)
+            .expect("the attack wraps the envelope to zero");
+        assert!(
+            trace[..first_zero].iter().all(|&env| env == 0xFF),
+            "the envelope goes straight from 0xFF to 0x00"
+        );
+        // Attack rate 0 would climb back to 0xFF in about 2,300 cycles.
+        assert!(
+            trace[first_zero..].iter().all(|&env| env == 0),
+            "the envelope stays frozen at zero while the gate is held"
+        );
+        assert!(env3_trace(&mut sid, 100_000).iter().all(|&env| env == 0));
+
+        // Release alone leaves it frozen.
+        sid.write(0x12, 0x20);
+        assert!(env3_trace(&mut sid, 40_000).iter().all(|&env| env == 0));
+
+        // Release then attack thaws it, and it climbs again.
+        sid.write(0x12, 0x21);
+        assert!(env3_trace(&mut sid, 40_000).contains(&0xFF));
+    }
+
+    // Sustain 14 leaves the level at 0xEE, so the same quick retrigger
+    // climbs back to 0xFF instead of wrapping: Walker's cure.
+    #[test]
+    fn quick_retrigger_below_sustain_15_climbs_back() {
+        let mut sid = Sid6581::new(985_248, 48_000);
+        sid.write(0x13, 0x00);
+        sid.write(0x14, 0xE8);
+        sid.write(0x12, 0x21);
+        for _ in 0..20_000 {
+            sid.tick();
+        }
+        assert_eq!(sid.read(0x1C), 0xEE);
+
+        sid.write(0x12, 0x20);
+        env3_trace(&mut sid, 20);
+        sid.write(0x12, 0x21);
+        let trace = env3_trace(&mut sid, 40_000);
+        assert!(trace.iter().all(|&env| env >= 0xEE));
+        assert_eq!(trace.last(), Some(&0xEE));
+        assert!(trace.contains(&0xFF));
+    }
+
+    // The counter also wraps down: an attack thaws a frozen zero, and if the
+    // gate falls before the attack's first step, release steps 0x00 to 0xFF
+    // and carries on down. reSID 1.0's envelope.h records this as verified
+    // by sampling ENV3.
+    #[test]
+    fn release_from_a_thawed_zero_flips_envelope_to_ff() {
+        let mut sid = Sid6581::new(985_248, 48_000);
+        assert_eq!(sid.read(0x1C), 0);
+        // Attack 15 (31,251 cycles a step) so release gets in first;
+        // release 0.
+        sid.write(0x13, 0xF0);
+        sid.write(0x14, 0x00);
+        sid.write(0x12, 0x21);
+        assert!(env3_trace(&mut sid, 4).iter().all(|&env| env == 0));
+        sid.write(0x12, 0x20);
+
+        let trace = env3_trace(&mut sid, 40_000);
+        let first_step = trace
+            .iter()
+            .position(|&env| env != 0)
+            .expect("release steps the thawed counter");
+        assert_eq!(trace[first_step], 0xFF, "zero flips to 0xFF");
+        assert!(
+            trace[first_step..]
+                .windows(2)
+                .all(|pair| pair[1] <= pair[0]),
+            "from 0xFF the envelope only falls"
+        );
+
+        // It releases all the way down and freezes at zero again.
+        let tail = env3_trace(&mut sid, 400_000);
+        assert_eq!(tail.last(), Some(&0));
+    }
 }
