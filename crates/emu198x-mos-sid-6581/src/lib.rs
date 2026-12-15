@@ -86,9 +86,17 @@ use serde::{Deserialize, Serialize};
 /// rises, and 6581 sawtooth combinations pull the accumulator MSB low. (The
 /// 8580's late OSC3 triangle and sawtooth change only OSC3, not the DAC.)
 ///
+/// **Version 8** (2026-12-15): the envelope. Its rate counter keeps running
+/// at the decay rate through sustain, so the counter's phase when the gate
+/// falls moves the first release step of any note that reached sustain,
+/// and a release faster than the decay can wait for the counter to wrap.
+/// The counter also wraps at 0xFF and 0x00 and freezes at zero, which
+/// changes only programs that re-gate a note at full level or release one
+/// straight after an attack from zero.
+///
 /// See `knowledge/decisions/c64-architecture-review.md` Seam 4 for
 /// the re-capture discipline this constant enforces.
-pub const AUDIO_ROUTING_VERSION: u32 = 7;
+pub const AUDIO_ROUTING_VERSION: u32 = 8;
 
 /// Data-bus hold time in cycles (see [`Sid6581::drive_bus`]).
 const DATABUS_TTL_6581: u32 = 0x1D00;
