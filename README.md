@@ -113,6 +113,11 @@ These are places where I don't know that the crate is right.
   comments say it was verified by sampling ENV3; the article does not say.
   reSIDfp wraps but keeps counting up from zero. No test here was checked
   against a real chip.
+- **Two envelope differences from reSID.** Once the level reaches sustain it
+  holds there whatever the sustain register says next, where reSID keeps
+  stepping down until the level equals the sustain level. And a gate edge
+  changes the envelope's state at once, without reSID's two- or three-cycle
+  pipeline. ([emu198x#2769](https://github.com/emu198x/emu198x/issues/2769))
 
 ## Not modelled
 
