@@ -88,10 +88,14 @@ impl Envelope {
         }
         self.prev_gate = gate;
 
+        // The rate counter keeps running while the level sits at the
+        // sustain level, still timed by the decay rate: sustain is the decay
+        // phase with nothing left to step. So the counter's phase when the
+        // gate falls is wherever decay left it, and a release rate faster
+        // than the decay rate can miss its match (the ADSR delay bug again).
         let rate_period = match self.phase {
             Phase::Attack => RATE_COUNTER_PERIODS[self.attack as usize],
-            Phase::Decay => RATE_COUNTER_PERIODS[self.decay as usize],
-            Phase::Sustain => return,
+            Phase::Decay | Phase::Sustain => RATE_COUNTER_PERIODS[self.decay as usize],
             Phase::Release => RATE_COUNTER_PERIODS[self.release as usize],
         };
 
@@ -145,7 +149,13 @@ impl Envelope {
                     self.phase = Phase::Sustain;
                 }
             }
-            Phase::Sustain => {}
+            Phase::Sustain => {
+                // The level holds, but the exponential divider keeps cycling.
+                self.exp_counter = self.exp_counter.wrapping_add(1);
+                if self.exp_counter >= self.exp_period {
+                    self.exp_counter = 0;
+                }
+            }
             Phase::Release => {
                 self.exp_counter = self.exp_counter.wrapping_add(1);
                 if self.exp_counter < self.exp_period {

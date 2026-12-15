@@ -1385,4 +1385,36 @@ mod tests {
         let tail = env3_trace(&mut sid, 400_000);
         assert_eq!(tail.last(), Some(&0));
     }
+
+    // The rate counter keeps running at the decay rate while the level sits
+    // at the sustain level, so the gate falling there can switch to a release
+    // period the counter has already passed, and release waits for the
+    // counter to wrap. Codebase64 wiki, "Classic hard-restart and about ADSR
+    // in generally" (mixer, with contributions from many): the counter
+    // "advances every clock cycle", and gate off can switch "DS→R" from a
+    // larger comparison value to a smaller one.
+    #[test]
+    fn release_from_sustain_waits_when_decay_left_the_rate_counter_past_it() {
+        let mut sid = Sid6581::new(985_248, 48_000);
+        // Decay 9 (977 cycles a step), sustain 8, release 0 (9 cycles).
+        sid.write(0x13, 0x09);
+        sid.write(0x14, 0x80);
+        sid.write(0x12, 0x21);
+        let mut cycles = 0;
+        while sid.envelopes[2].phase != Phase::Sustain {
+            sid.tick();
+            cycles += 1;
+            assert!(cycles < 2_000_000, "decay reaches sustain");
+        }
+        assert_eq!(sid.read(0x1C), 0x88);
+
+        // 500 cycles into the decay period, well past release's 9.
+        env3_trace(&mut sid, 500);
+        sid.write(0x12, 0x20);
+        assert!(
+            env3_trace(&mut sid, 1_000).iter().all(|&env| env == 0x88),
+            "release waits for the rate counter to wrap"
+        );
+        assert!(env3_trace(&mut sid, 40_000).last() < Some(&0x88));
+    }
 }
