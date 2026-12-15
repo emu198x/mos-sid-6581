@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0](https://github.com/emu198x/mos-sid-6581/compare/emu198x-mos-sid-6581-v0.9.1...emu198x-mos-sid-6581-v0.10.0) - 2026-12-15
+
+### Fixed
+
+- make audio captured before the envelope fixes fail as stale
+- keep the SID envelope's rate counter running through sustain
+- [**breaking**] let a quick retrigger at sustain 15 wrap the SID envelope to zero
+
 ## [0.9.1] - 2026-12-01
 
 ### Changed
