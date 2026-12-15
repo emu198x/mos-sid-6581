@@ -106,6 +106,13 @@ These are places where I don't know that the crate is right.
 - **A reSIDfp difference.** reSIDfp halves the remaining data-bus hold time on
   each write-only read. reSID does not, and neither does this crate
   ([`src/lib.rs`](https://github.com/emu198x/mos-sid-6581/blob/main/crates/emu198x-mos-sid-6581/src/lib.rs), near line 406).
+- **What the envelope does after wrapping to zero.** An attack that starts at
+  0xFF wraps the envelope to 0x00, as the Codebase64 article "A new kind of
+  hard-restart" (shrydar, with lft, 2015) describes. The crate then freezes
+  it at zero until the gate falls and rises again. That follows reSID, whose
+  comments say it was verified by sampling ENV3; the article does not say.
+  reSIDfp wraps but keeps counting up from zero. No test here was checked
+  against a real chip.
 
 ## Not modelled
 

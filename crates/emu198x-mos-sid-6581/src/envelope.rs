@@ -47,6 +47,9 @@ pub struct Envelope {
     pub sustain: u8,
     pub release: u8,
     prev_gate: bool,
+    /// The counter is frozen at zero: set whenever a step lands on zero,
+    /// cleared only by the next attack. See `clock`.
+    hold_zero: bool,
 }
 
 impl Envelope {
@@ -63,6 +66,9 @@ impl Envelope {
             sustain: 0,
             release: 0,
             prev_gate: false,
+            // The counter starts at zero, so it starts frozen there, as a
+            // counter that has stepped down to zero is.
+            hold_zero: true,
         }
     }
 
@@ -76,6 +82,7 @@ impl Envelope {
         if gate && !self.prev_gate {
             self.phase = Phase::Attack;
             self.exp_counter = 0;
+            self.hold_zero = false;
         } else if !gate && self.prev_gate {
             self.phase = Phase::Release;
         }
@@ -103,14 +110,23 @@ impl Envelope {
         }
         self.rate_counter = 0;
 
+        // A counter frozen at zero takes no steps in any phase until the
+        // gate rises again; the rate counter above keeps running.
+        if self.hold_zero {
+            return;
+        }
+
         match self.phase {
             Phase::Attack => {
-                self.level = self.level.saturating_add(1);
+                // The counter wraps. An attack that starts at 0xFF (the gate
+                // cleared and set again before release took a step) steps it
+                // to 0x00, where it freezes until the next release-then-attack.
+                self.level = self.level.wrapping_add(1);
                 if self.level == 0xFF {
                     self.phase = Phase::Decay;
                     self.rate_counter = 0;
                 }
-                self.update_exp_period();
+                self.after_step();
             }
             Phase::Decay => {
                 self.exp_counter = self.exp_counter.wrapping_add(1);
@@ -121,8 +137,8 @@ impl Envelope {
 
                 let sustain_level = SUSTAIN_LEVELS[self.sustain as usize];
                 if self.level > sustain_level {
-                    self.level = self.level.saturating_sub(1);
-                    self.update_exp_period();
+                    self.level -= 1;
+                    self.after_step();
                 }
                 if self.level <= sustain_level {
                     self.level = sustain_level;
@@ -137,16 +153,27 @@ impl Envelope {
                 }
                 self.exp_counter = 0;
 
-                if self.level > 0 {
-                    self.level = self.level.saturating_sub(1);
-                    self.update_exp_period();
-                }
+                // The counter wraps here too. Release reaches zero only
+                // frozen, so it steps from 0x00 only when an attack has just
+                // thawed it and the gate fell before the attack's first step;
+                // it then flips to 0xFF and carries on down.
+                self.level = self.level.wrapping_sub(1);
+                self.after_step();
             }
         }
     }
 
-    fn update_exp_period(&mut self) {
-        self.exp_period = if self.level >= 0x5D {
+    /// After a step: reload the exponential divider for the new level, and
+    /// freeze the counter if the step landed on zero.
+    fn after_step(&mut self) {
+        if self.level == 0 {
+            self.hold_zero = true;
+        }
+        // Zero loads a divider of 1, as 0xFF does, so a release that steps
+        // from zero after an attack has thawed it flips to 0xFF on its first
+        // rate-counter match. reSID 1.0 and reSIDfp both load 1 at zero;
+        // reSID marks it as not yet verified on a chip.
+        self.exp_period = if self.level == 0 || self.level >= 0x5D {
             1
         } else if self.level >= 0x36 {
             2
