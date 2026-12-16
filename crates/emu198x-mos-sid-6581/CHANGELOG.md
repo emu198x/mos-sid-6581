@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0](https://github.com/emu198x/mos-sid-6581/compare/emu198x-mos-sid-6581-v0.10.0...emu198x-mos-sid-6581-v0.11.0) - 2026-12-16
+
+### Fixed
+
+- [**breaking**] step the SID envelope on the same cycles as reSID
+
 ## [0.10.0](https://github.com/emu198x/mos-sid-6581/compare/emu198x-mos-sid-6581-v0.9.1...emu198x-mos-sid-6581-v0.10.0) - 2026-12-15
 
 ### Fixed
