@@ -94,9 +94,15 @@ use serde::{Deserialize, Serialize};
 /// changes only programs that re-gate a note at full level or release one
 /// straight after an attack from zero.
 ///
+/// **Version 9** (2026-12-16, issue #2769): the envelope's pipelines. Each
+/// step reaches the level a few cycles after the rate counter matches, and a
+/// gate edge takes two or three cycles, which moves every note's attack and
+/// release. Sustain compares for equality, so a sustain level written during
+/// a note restarts the decay. The exponential divider loads at exact levels.
+///
 /// See `knowledge/decisions/c64-architecture-review.md` Seam 4 for
 /// the re-capture discipline this constant enforces.
-pub const AUDIO_ROUTING_VERSION: u32 = 8;
+pub const AUDIO_ROUTING_VERSION: u32 = 9;
 
 /// Data-bus hold time in cycles (see [`Sid6581::drive_bus`]).
 const DATABUS_TTL_6581: u32 = 0x1D00;
@@ -401,7 +407,7 @@ impl Sid6581 {
             0x19 => Some(self.potx),
             0x1A => Some(self.poty),
             0x1B => Some((self.voices[2].osc3() >> 4) as u8),
-            0x1C => Some(self.envelopes[2].level),
+            0x1C => Some(self.envelopes[2].env3()),
             _ => None,
         }
     }
@@ -1414,10 +1420,11 @@ mod tests {
             cycles += 1;
             assert!(cycles < 2_000_000, "decay reaches sustain");
         }
-        assert_eq!(sid.read(0x1C), 0x88);
 
-        // 500 cycles into the decay period, well past release's 9.
+        // 500 cycles into the decay period, well past release's 9. ENV3
+        // shows the last step a cycle late.
         env3_trace(&mut sid, 500);
+        assert_eq!(sid.read(0x1C), 0x88);
         sid.write(0x12, 0x20);
         assert!(
             env3_trace(&mut sid, 1_000).iter().all(|&env| env == 0x88),

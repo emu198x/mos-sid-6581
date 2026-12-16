@@ -8,7 +8,7 @@
 //! steady-state peak-to-peak and DC mean of the raw 1 MHz output stream.
 //!
 //! The comparison is steady-state response, not bit-identity: our oscillator
-//! and envelope are not bit-identical to reSID's, our DAC tables keep more
+//! is not bit-identical to reSID's, our DAC tables keep more
 //! precision than reSID's `u16` rounding, and the voice-input dither uses a
 //! different (deterministic) PRNG. What must match is the *filter*: gain vs
 //! cutoff/resonance/mode/model.
