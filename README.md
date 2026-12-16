@@ -68,7 +68,8 @@ run on real chips.
 
 | Area | Checked against |
 |---|---|
-| Filter response, settled, per model, mode, cutoff and resonance ([`src/oracle_tests.rs`](https://github.com/emu198x/mos-sid-6581/blob/main/crates/emu198x-mos-sid-6581/src/oracle_tests.rs)) | reSID's `filter8580new` model. A fast subset runs by default; the full 410-scenario sweep is `#[ignore]`d. Steady-state response only: the oscillator and envelope are not bit-identical to reSID's |
+| Filter response, settled, per model, mode, cutoff and resonance ([`src/oracle_tests.rs`](https://github.com/emu198x/mos-sid-6581/blob/main/crates/emu198x-mos-sid-6581/src/oracle_tests.rs)) | reSID's `filter8580new` model. A fast subset runs by default; the full 410-scenario sweep is `#[ignore]`d. Steady-state response only: the oscillator is not bit-identical to reSID's |
+| Envelope, cycle by cycle, over random gate, rate and sustain writes ([`src/envelope.rs`](https://github.com/emu198x/mos-sid-6581/blob/main/crates/emu198x-mos-sid-6581/src/envelope.rs)) | reSID's envelope generator |
 | Combined waveforms | Sampled OSC3 tables from reSID; a unit test in `src/voice.rs` checks every entry |
 | Power-on, OSC3 read-back, pulse and noise timing, noise write-back | VICE test programs `oscinit`, `osc3-wave0`, `detect`, `writedelay`, `noisewriteback` |
 | Data-bus hold on write-only reads | VICE test programs `busvalue` and `bitfade` |
@@ -99,7 +100,7 @@ These are places where I don't know that the crate is right.
   reSID's samples, and reSID does not say which 6581 revision each came from
   (see the data notes above).
 - **The filter is checked against reSID, not a chip.** The comparison is of
-  settled response. The test header says the oscillator and envelope are not
+  settled response. The test header says the oscillator is not
   bit-identical to reSID's, the digital-to-analogue converter tables keep more
   precision, and the voice-input dither uses a different, deterministic
   random-number generator.
@@ -113,11 +114,10 @@ These are places where I don't know that the crate is right.
   comments say it was verified by sampling ENV3; the article does not say.
   reSIDfp wraps but keeps counting up from zero. No test here was checked
   against a real chip.
-- **Two envelope differences from reSID.** Once the level reaches sustain it
-  holds there whatever the sustain register says next, where reSID keeps
-  stepping down until the level equals the sustain level. And a gate edge
-  changes the envelope's state at once, without reSID's two- or three-cycle
-  pipeline. ([emu198x#2769](https://github.com/emu198x/emu198x/issues/2769))
+- **Envelope timing follows reSID, not a chip.** The level steps on the same
+  cycles as reSID 1.0's, including its delays after a gate change. reSID's
+  comments credit those to die reverse engineering and to sampling ENV3. At
+  power-on the level is zero here, where reSID 1.0 starts it at 0xAA.
 
 ## Not modelled
 
